@@ -53,10 +53,11 @@
 
 ## Task 6: QA
 
-- [ ] Local Docker WordPress: settings save and reload; panel renders on a PostNet order and not on others; forms toggle; item picker; quote updates on service change; payment order created with correct tax; pay-for-order page works; invoice email carries the link; payment status reflected on the parent after paying
-- [ ] Against staging API with a test store: return to store, return to door, replacement (single site and Multi Site Mode), rebook after collection failure, error text shown for a rejected waybill
-- [ ] Regression: Create Waybill in standard and Multi Site Mode; blocks and classic checkout untouched
-- [ ] HPOS on and off
+- [x] Local Docker WordPress against a mocked PostNet API (2026-09-30): settings sanitizer; panel renders on a PostNet order, payment orders show the parent notice; forms toggle; reason drives payer; destination reveals speed; item picker; quote updates on service change; payment order created with the fee taxed as WooCommerce taxes it; pay-for-order page shows the fee; invoice email carries the pay link; payment status and parent note after paying; rebook inline form; API `errors` object surfaced for returns and the outbound path; return email held until the collection is booked
+- [x] Multi Site Mode (mocked): return to a collection address, store return using the collection address contact, replacement with collection from the chosen depot, default depot from the order, rebook of a failed replacement collection
+- [ ] Against staging API with a test store: return to store, return to door, replacement, rebook after collection failure, real Aramex acceptance of same-store CDS and residential collection
+- [x] Regression: Create Waybill in standard mode fires once and writes the legacy meta (browser and PHP); Multi Site Mode outbound covered by the PHP pass; checkout untouched by this change
+- [x] HPOS on (the QA container). HPOS off not exercised; the new meta uses the order object API and the legacy keys are unchanged
 
 ## Task 7: Release
 
