@@ -618,14 +618,38 @@ function wc_postnet_delivery_charge_tax($amount, $order) {
   if (!wc_tax_enabled() || (float) $amount <= 0) {
     return 0.0;
   }
-  $rates = WC_Tax::find_rates(array(
-    'country'   => $order->get_billing_country(),
-    'state'     => $order->get_billing_state(),
-    'postcode'  => $order->get_billing_postcode(),
-    'city'      => $order->get_billing_city(),
-    'tax_class' => wc_postnet_delivery_charge_tax_class(),
+  $rates = WC_Tax::find_rates(array_merge(
+    wc_postnet_delivery_order_tax_location($order),
+    array('tax_class' => wc_postnet_delivery_charge_tax_class())
   ));
   return round((float) array_sum(WC_Tax::calc_tax((float) $amount, $rates, false)), 2);
+}
+
+/**
+ * The location WooCommerce itself would tax this order's fees at, so the
+ * amount quoted to PostNet matches what the payment order charges.
+ * Mirrors WC_Abstract_Order::get_tax_location(), which is protected.
+ */
+function wc_postnet_delivery_order_tax_location($order) {
+  $based_on = get_option('woocommerce_tax_based_on', 'shipping');
+  if ($based_on === 'shipping' && !$order->get_shipping_country()) {
+    $based_on = 'billing';
+  }
+  if ($based_on === 'base') {
+    return array(
+      'country'  => WC()->countries->get_base_country(),
+      'state'    => WC()->countries->get_base_state(),
+      'postcode' => WC()->countries->get_base_postcode(),
+      'city'     => WC()->countries->get_base_city(),
+    );
+  }
+  $prefix = $based_on === 'billing' ? 'billing' : 'shipping';
+  return array(
+    'country'  => $order->{"get_{$prefix}_country"}(),
+    'state'    => $order->{"get_{$prefix}_state"}(),
+    'postcode' => $order->{"get_{$prefix}_postcode"}(),
+    'city'     => $order->{"get_{$prefix}_city"}(),
+  );
 }
 
 /**
@@ -921,11 +945,22 @@ function wc_postnet_delivery_finish_booking($order, array $record, $body, array 
   }
   $order->add_order_note(wp_strip_all_tags($note));
 
-  // Instantiate the WooCommerce email classes (lazy-loaded) so ours can listen.
-  WC()->mailer();
-  do_action($email_action, $order->get_id(), $record['id']);
+  // A return email promises a collection, so it waits until one is booked
+  // (see wc_postnet_delivery_rebook_collection). Replacements always mail.
+  if ($record['status'] === 'booked' || $record['type'] !== POSTNET_SHIPMENT_TYPE_RETURN) {
+    wc_postnet_delivery_fire_shipment_email($order, $record['id'], $email_action);
+  }
 
   return $record;
+}
+
+/**
+ * Fire a shipment email action with the WooCommerce email classes loaded
+ * (they are lazy, so nothing would listen otherwise).
+ */
+function wc_postnet_delivery_fire_shipment_email($order, $shipment_id, $action) {
+  WC()->mailer();
+  do_action($action, $order->get_id(), $shipment_id);
 }
 
 /**
@@ -1290,6 +1325,10 @@ function wc_postnet_delivery_rebook_collection($order, $shipment_id, $pickup_dat
     __('Collection for %1$s booked, reference %2$s, pickup %3$s from %4$s.', 'delivery-options-postnet-woocommerce'),
     $record['reference'], $record['collection_reference'], $record['pickup_date'], $record['ready_time']
   ));
+
+  if ($record['type'] === POSTNET_SHIPMENT_TYPE_RETURN) {
+    wc_postnet_delivery_fire_shipment_email($order, $record['id'], 'wc_postnet_delivery_return_booked');
+  }
 
   return $record;
 }
