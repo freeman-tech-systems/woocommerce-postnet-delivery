@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Plugin Name: Delivery Options For PostNet
  * Plugin URI: https://github.com/freeman-tech-systems/woocommerce-postnet-delivery
  * Description: Adds PostNet delivery options to WooCommerce checkout.
- * Version: 1.0.20
+ * Version: 1.1.0
  * Author: Freeman Tech Systems
  * Author URI: https://github.com/freeman-tech-systems
  * License: GPL2
@@ -28,8 +28,13 @@ const POSTNET_METHOD_ID_ECONOMY = 'postnet_economy';
 const POSTNET_COLLECTION_ONLY_META = '_wc_postnet_collection_only';
 /** Order line item meta key recorded at checkout for collection-only products */
 const POSTNET_COLLECTION_ONLY_ITEM_META = 'Collection only';
+/** Plugin version, used to bust caches on the admin script and stylesheet */
+const POSTNET_PLUGIN_VERSION = '1.1.0';
 
 require_once plugin_dir_path(__FILE__) . 'includes/rate-calculations.php';
+require_once plugin_dir_path(__FILE__) . 'includes/shipment-helpers.php';
+require_once plugin_dir_path(__FILE__) . 'includes/reverse-logistics.php';
+require_once plugin_dir_path(__FILE__) . 'includes/reverse-logistics-ui.php';
 
 add_action('admin_enqueue_scripts', 'wc_postnet_delivery_enqueue_scripts');
 add_action('admin_init', 'wc_postnet_delivery_admin');
@@ -80,7 +85,10 @@ function wc_postnet_delivery_compatibility() {
 
 function wc_postnet_delivery_register_waybill_email($email_classes) {
   require_once plugin_dir_path(__FILE__) . 'includes/class-wc-postnet-delivery-waybill-email.php';
+  require_once plugin_dir_path(__FILE__) . 'includes/class-wc-postnet-delivery-shipment-emails.php';
   $email_classes['WC_Postnet_Delivery_Waybill_Email'] = new WC_Postnet_Delivery_Waybill_Email();
+  $email_classes['WC_Postnet_Delivery_Return_Email'] = new WC_Postnet_Delivery_Return_Email();
+  $email_classes['WC_Postnet_Delivery_Replacement_Email'] = new WC_Postnet_Delivery_Replacement_Email();
   return $email_classes;
 }
 
@@ -110,6 +118,9 @@ function wc_postnet_delivery_settings_init() {
         'multi_site_mode' => false,
         'waybill_email_enabled' => false,
         'collection_only_message' => '',
+        'return_destination_default' => 'store',
+        'return_collection_cost' => '',
+        'return_address' => array(),
         'collection_addresses' => array(),
         'postnet_shipping_instance_ids' => array()
       )
@@ -389,6 +400,23 @@ function wc_postnet_delivery_options_page() {
             <p class="description"><?php echo esc_html__('Shown to the customer for products marked "Collection only" in the product\'s Shipping tab: on the product page, under the item in the cart and checkout, and on the order, emails and invoice. Such products are left off PostNet waybills and delivery rates. Leave blank for the default wording.', 'delivery-options-postnet-woocommerce'); ?></p>
           </td>
         </tr>
+        <tr>
+          <th scope="row"><label for="return_destination_default"><?php echo esc_html__('Returns Go To', 'delivery-options-postnet-woocommerce'); ?></label></th>
+          <td>
+            <select name="wc_postnet_delivery_options[return_destination_default]" id="return_destination_default">
+              <option value="store" <?php selected(isset($options['return_destination_default']) ? $options['return_destination_default'] : 'store', 'store'); ?>><?php echo esc_html__('Our PostNet store', 'delivery-options-postnet-woocommerce'); ?></option>
+              <option value="door" <?php selected(isset($options['return_destination_default']) ? $options['return_destination_default'] : 'store', 'door'); ?>><?php echo esc_html__('Our address (Return Address below, or a collection address in Multi Site Mode)', 'delivery-options-postnet-woocommerce'); ?></option>
+            </select>
+            <p class="description"><?php echo esc_html__('The default when booking a return collection from an order. It can be changed per return.', 'delivery-options-postnet-woocommerce'); ?></p>
+          </td>
+        </tr>
+        <tr>
+          <th scope="row"><label for="return_collection_cost"><?php echo esc_html__('Return Collection Cost', 'delivery-options-postnet-woocommerce'); ?></label></th>
+          <td>
+            <input type="number" name="wc_postnet_delivery_options[return_collection_cost]" id="return_collection_cost" step="any" min="0" value="<?php echo esc_attr(isset($options['return_collection_cost']) ? $options['return_collection_cost'] : ''); ?>" />
+            <p class="description"><?php echo esc_html__('Default amount (excl. tax) charged to the customer when they pay for a return collection. Editable per return.', 'delivery-options-postnet-woocommerce'); ?></p>
+          </td>
+        </tr>
       </table>
 
       <!-- Variable Rates Section -->
@@ -432,6 +460,67 @@ function wc_postnet_delivery_options_page() {
             }
             ?>
           </tbody>
+        </table>
+      </div>
+
+      <!-- Return Address Section -->
+      <div id="return-address-section">
+        <h2><?php echo esc_html__('Return Address', 'delivery-options-postnet-woocommerce'); ?></h2>
+        <p><?php echo esc_html__('Where returned parcels are delivered when a return goes to your own address, and the contact details the courier is given for returns to your PostNet store. Required before a return can be booked (in Multi Site Mode a collection address can stand in for it).', 'delivery-options-postnet-woocommerce'); ?></p>
+        <?php
+        $return_address = isset($options['return_address']) && is_array($options['return_address']) ? $options['return_address'] : array();
+        $return_address = wp_parse_args($return_address, array(
+          'sender_street_address' => '',
+          'sender_other_address' => '',
+          'sender_country_code' => 'ZA',
+          'sender_suburb' => '',
+          'sender_postal_code' => '',
+          'sender_name' => '',
+          'sender_contact_number' => '',
+          'sender_contact_person' => ''
+        ));
+        ?>
+        <table class="form-table">
+          <tr>
+            <th scope="row"><label for="return_sender_street_address"><?php echo esc_html__('Street Address', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_street_address]" id="return_sender_street_address" style="width:400px;" value="<?php echo esc_attr($return_address['sender_street_address']); ?>" /></td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_other_address"><?php echo esc_html__('Additional Address Info', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_other_address]" id="return_sender_other_address" style="width:400px;" value="<?php echo esc_attr($return_address['sender_other_address']); ?>" /></td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_country_code"><?php echo esc_html__('Country Code', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td>
+              <select name="wc_postnet_delivery_options[return_address][sender_country_code]" id="return_sender_country_code">
+                <option value="ZA" <?php selected($return_address['sender_country_code'], 'ZA'); ?>><?php echo esc_html__('South Africa', 'delivery-options-postnet-woocommerce'); ?></option>
+                <option value="BW" <?php selected($return_address['sender_country_code'], 'BW'); ?>><?php echo esc_html__('Botswana', 'delivery-options-postnet-woocommerce'); ?></option>
+                <option value="LS" <?php selected($return_address['sender_country_code'], 'LS'); ?>><?php echo esc_html__('Lesotho', 'delivery-options-postnet-woocommerce'); ?></option>
+                <option value="NA" <?php selected($return_address['sender_country_code'], 'NA'); ?>><?php echo esc_html__('Namibia', 'delivery-options-postnet-woocommerce'); ?></option>
+                <option value="SZ" <?php selected($return_address['sender_country_code'], 'SZ'); ?>><?php echo esc_html__('Eswatini', 'delivery-options-postnet-woocommerce'); ?></option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_suburb"><?php echo esc_html__('Suburb/City', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_suburb]" id="return_sender_suburb" style="width:300px;" value="<?php echo esc_attr($return_address['sender_suburb']); ?>" /></td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_postal_code"><?php echo esc_html__('Postal Code', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_postal_code]" id="return_sender_postal_code" style="width:150px;" value="<?php echo esc_attr($return_address['sender_postal_code']); ?>" /></td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_name"><?php echo esc_html__('Company/Business Name', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_name]" id="return_sender_name" style="width:400px;" value="<?php echo esc_attr($return_address['sender_name']); ?>" /></td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_contact_number"><?php echo esc_html__('Contact Number', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_contact_number]" id="return_sender_contact_number" style="width:200px;" value="<?php echo esc_attr($return_address['sender_contact_number']); ?>" /></td>
+          </tr>
+          <tr>
+            <th scope="row"><label for="return_sender_contact_person"><?php echo esc_html__('Contact Person', 'delivery-options-postnet-woocommerce'); ?></label></th>
+            <td><input type="text" name="wc_postnet_delivery_options[return_address][sender_contact_person]" id="return_sender_contact_person" style="width:300px;" value="<?php echo esc_attr($return_address['sender_contact_person']); ?>" /></td>
+          </tr>
         </table>
       </div>
 
@@ -590,18 +679,7 @@ function wc_postnet_delivery_enqueue_scripts($hook) {
   }
   
   if ($is_order_page) {
-    wp_enqueue_script('wc-postnet-delivery-admin-order-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-admin-order.js', array('jquery'), '1.0.0', true);
-    
-    wp_localize_script(
-      'wc-postnet-delivery-admin-order-js',
-      'wc_postnet_delivery_order_params',
-      array(
-        'ajax_url' => admin_url('admin-ajax.php'),
-        'nonce' => wp_create_nonce('wc_postnet_delivery_order_nonce'),
-        'error_label' => __('Error:', 'delivery-options-postnet-woocommerce'),
-        'ajax_error' => __('An error occurred while processing your request.', 'delivery-options-postnet-woocommerce')
-      )
-    );
+    wc_postnet_delivery_enqueue_admin_order_assets();
   }
 }
 
@@ -1503,88 +1581,8 @@ function wc_postnet_delivery_display_waybill_status($order) {
     echo '<div class="postnet-retry-message" style="margin-top: 10px; display: none;"></div>';
     echo '</div>';
     
-    // Enqueue script inline to ensure it loads
-    wp_enqueue_script('jquery');
-    
-    // Output inline script with localized data
-    $ajax_url = admin_url('admin-ajax.php');
-    $nonce = wp_create_nonce('wc_postnet_delivery_order_nonce');
-    $error_label = __('Error:', 'delivery-options-postnet-woocommerce');
-    $ajax_error = __('An error occurred while processing your request.', 'delivery-options-postnet-woocommerce');
-    
-    echo '<script type="text/javascript">';
-    echo 'jQuery(document).ready(function($) {';
-    echo '  if (typeof wc_postnet_delivery_order_params === "undefined") {';
-    echo '    window.wc_postnet_delivery_order_params = {';
-    echo '      ajax_url: "' . esc_js($ajax_url) . '",';
-    echo '      nonce: "' . esc_js($nonce) . '",';
-    echo '      error_label: "' . esc_js($error_label) . '",';
-    echo '      ajax_error: "' . esc_js($ajax_error) . '"';
-    echo '    };';
-    echo '  }';
-    echo '  ';
-    echo '  // Handle retry waybill creation button click';
-    echo '  $(document).on("click", ".postnet-retry-waybill", function(e) {';
-    echo '    e.preventDefault();';
-    echo '    ';
-    echo '    var $button = $(this);';
-    echo '    var $spinner = $button.siblings(".postnet-retry-spinner");';
-    echo '    var $message = $button.siblings(".postnet-retry-message");';
-    echo '    var orderId = $button.data("order-id");';
-    echo '    ';
-    echo '    // Disable button and show spinner';
-    echo '    $button.prop("disabled", true);';
-    echo '    $spinner.css("visibility", "visible");';
-    echo '    $message.hide().removeClass("notice-success notice-error");';
-    echo '    ';
-    echo '    // Make AJAX request';
-    echo '    $.ajax({';
-    echo '      url: wc_postnet_delivery_order_params.ajax_url,';
-    echo '      type: "POST",';
-    echo '      data: {';
-    echo '        action: "wc_postnet_retry_waybill",';
-    echo '        nonce: wc_postnet_delivery_order_params.nonce,';
-    echo '        order_id: orderId';
-    echo '      },';
-    echo '      success: function(response) {';
-    echo '        $spinner.css("visibility", "hidden");';
-    echo '        ';
-    echo '        if (response.success) {';
-    echo '          // Show success message';
-    echo '          $message';
-    echo '            .addClass("notice notice-success is-dismissible")';
-    echo '            .html("<p>" + response.data.message + "</p>")';
-    echo '            .show();';
-    echo '          ';
-    echo '          // Reload page after 2 seconds to show updated waybill info';
-    echo '          setTimeout(function() {';
-    echo '            location.reload();';
-    echo '          }, 2000);';
-    echo '        } else {';
-    echo '          // Show error message';
-    echo '          $message';
-    echo '            .addClass("notice notice-error is-dismissible")';
-    echo '            .html("<p><strong>" + wc_postnet_delivery_order_params.error_label + "</strong> " + response.data.message + "</p>")';
-    echo '            .show();';
-    echo '          ';
-    echo '          // Re-enable button';
-    echo '          $button.prop("disabled", false);';
-    echo '        }';
-    echo '      },';
-    echo '      error: function(xhr, status, error) {';
-    echo '        $spinner.css("visibility", "hidden");';
-    echo '        $message';
-    echo '          .addClass("notice notice-error is-dismissible")';
-    echo '          .html("<p><strong>" + wc_postnet_delivery_order_params.error_label + "</strong> " + wc_postnet_delivery_order_params.ajax_error + "</p>")';
-    echo '          .show();';
-    echo '        ';
-    echo '        // Re-enable button';
-    echo '        $button.prop("disabled", false);';
-    echo '      }';
-    echo '    });';
-    echo '  });';
-    echo '});';
-    echo '</script>';
+    // The click handler lives in js/wc-postnet-delivery-admin-order.js.
+    wc_postnet_delivery_enqueue_admin_order_assets();
   }
 }
 
@@ -1762,6 +1760,19 @@ function wc_postnet_delivery_sanitize_options($input) {
       'included_kg' => (isset($row['included_kg']) && $row['included_kg'] !== '') ? floatval($row['included_kg']) : $default_included,
       'per_kg'      => isset($row['per_kg']) ? floatval($row['per_kg']) : 0,
     );
+  }
+
+  // Reverse logistics: return destination default, default collection cost, return address
+  $sanitized['return_destination_default'] = (isset($input['return_destination_default']) && $input['return_destination_default'] === 'door') ? 'door' : 'store';
+  $sanitized['return_collection_cost'] = (isset($input['return_collection_cost']) && $input['return_collection_cost'] !== '')
+    ? max(0, floatval($input['return_collection_cost'])) : '';
+  $sanitized['return_address'] = array();
+  foreach (wc_postnet_delivery_settings_address_keys() as $address_key) {
+    $sanitized['return_address'][$address_key] = isset($input['return_address'][$address_key])
+      ? sanitize_text_field($input['return_address'][$address_key]) : '';
+  }
+  if ($sanitized['return_address']['sender_country_code'] === '') {
+    $sanitized['return_address']['sender_country_code'] = 'ZA';
   }
 
   // Sanitize collection_addresses
@@ -2367,48 +2378,20 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
     error_log('PostNet: order ' . $order->get_id() . ' waybill leaves out collection-only items: ' . implode(', ', $waybill_items['excluded_names']));
   }
   
-  // API URL
-  $url = 'https://www.postnet.co.za/postnet_api-process_plugin_order';
-  
-  // Basic Authentication
-  $username = $options['postnet_api_key'];
-  $password = $options['postnet_api_passcode'];
-  $auth = base64_encode("$username:$password");
-  
-  // Setup request headers
-  $headers = [
-    'Content-Type' => 'application/json',
-    'Authorization' => 'Basic ' . $auth
-  ];
-  
-  // Send the request
-  $response = wp_remote_post($url, [
-    'method' => 'POST',
-    'headers' => $headers,
-    'body' => wp_json_encode($data),
-    'timeout' => 45,
-    'sslverify' => false
-  ]);
-  
-  // Handle the response
+  // Send through the shared client. It parses the API's `errors` object, which
+  // this function never did before: every rejection showed as "Unknown error occurred".
   $order_id = $order->get_id();
-  
-  // Store attempt timestamp
   update_post_meta($order_id, '_waybill_creation_attempted', current_time('mysql'));
-  
-  if (is_wp_error($response)) {
-    $error_message = $response->get_error_message();
-    error_log('Error in API request: ' . $error_message);
-    
-    // Store error information
+  $data['shipment_type'] = 'outbound';
+
+  $result = wc_postnet_delivery_api_post(POSTNET_API_ORDER_PATH, $data, $options);
+  $response = $result['body'];
+
+  if (!$result['ok']) {
     update_post_meta($order_id, '_waybill_creation_status', 'failed');
-    update_post_meta($order_id, '_waybill_creation_error', sanitize_text_field($error_message));
-    
+    update_post_meta($order_id, '_waybill_creation_error', sanitize_text_field($result['error']));
     return false;
   } else {
-    $response_body = wp_remote_retrieve_body($response);
-    $response = json_decode($response_body);
-    
     if (isset($response->success) && $response->success) {
       update_post_meta($order_id, 'Waybill Number', sanitize_text_field($response->waybill_number));
       update_post_meta($order_id, 'Tracking URL', sanitize_text_field($response->tracking_url));
@@ -2456,24 +2439,6 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
       do_action('wc_postnet_delivery_waybill_created', $order_id);
 
       return true;
-    } else {
-      // Extract error message from response
-      $error_message = '';
-      if (isset($response->error)) {
-        $error_message = is_string($response->error) ? $response->error : wp_json_encode($response->error);
-      } elseif (isset($response->message)) {
-        $error_message = is_string($response->message) ? $response->message : wp_json_encode($response->message);
-      } else {
-        $error_message = __('Unknown error occurred', 'delivery-options-postnet-woocommerce');
-      }
-      
-      error_log('API Response: ' . $response_body);
-      
-      // Store error information
-      update_post_meta($order_id, '_waybill_creation_status', 'failed');
-      update_post_meta($order_id, '_waybill_creation_error', sanitize_text_field($error_message));
-      
-      return false;
     }
   }
   

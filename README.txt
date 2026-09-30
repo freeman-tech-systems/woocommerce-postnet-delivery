@@ -4,7 +4,7 @@ Tags: WooCommerce, PostNet, Shipping, Delivery
 Requires at least: 4.0
 Tested up to: 6.7.2
 Requires PHP: 7.4
-Stable tag: 1.0.20
+Stable tag: 1.1.0
 License: GPL v2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,6 +34,9 @@ By using this plugin, you agree to PostNet's terms of service and privacy policy
 * Multi Site Mode: Support for multiple collection addresses with delayed waybill creation until order completion.
 * Waybill Email: Optionally email the customer their waybill number and tracking link when a waybill is created (off by default; enable it on the PostNet Delivery settings page).
 * Collection Only Products: Tick "Collection only" in a product's Shipping tab and it is left off PostNet waybills and delivery rates, and the customer is told on the product page, in the cart and checkout, and on the order that it must be collected from your store.
+* Returns: Book a courier collection from the customer straight from the order screen, delivered back to your PostNet store or to your own address, on a date you agree with the customer.
+* Replacements: Create a second waybill under the same order for the items you are sending again, with the delivery cost prefilled from your rates.
+* Optional payment link: For either, choose whether you or the customer pays. When the customer pays, a payment request is created that they settle through your normal checkout, and you can copy or email the link.
 
 == Installation ==
 1. Download the plugin zip file from the [releases page](https://github.com/freeman-tech-systems/woocommerce-postnet-delivery/releases).
@@ -86,6 +89,19 @@ When Multi Site Mode is enabled:
 * The selected collection address will be used as the originating address on the waybill
 
 == Changelog ==
+= 1.1.0 =
+* New "PostNet Returns & Replacements" panel on the order screen
+* Book a return collection: the courier collects the returned items from the customer's address and delivers them to your PostNet store or to your Return Address (or a collection address in Multi Site Mode). Pick the items and quantities, the collection date and ready time, the reason, and who pays
+* Send a replacement: a second waybill under the same order for the items you choose, with the service and number of boxes selectable and the delivery cost prefilled from your Fixed or Variable rates
+* Optional payment link for either: when the customer pays, a pending payment order is created with one fee line and you get a pay-for-order link to copy or email. When the fault is yours, choose "We do" and nothing is charged
+* Returns and replacements are independent of each other and can be repeated on the same order; each gets its own reference (for example 1042-RET1, 1042-REP1)
+* If the courier could not book the collection, the waybill still stands and a "Rebook collection" button books it again for another date
+* New customer emails "PostNet Return Collection Booked" and "PostNet Replacement Shipped", controlled by the existing Waybill Email switch and customisable under WooCommerce > Settings > Emails. Returns and replacements are also listed on the order page, in My Account and in order emails
+* New settings: Returns Go To, Return Collection Cost, and Return Address
+* Fixed the real reason for a PostNet API rejection never being shown: the order screen said "Unknown error occurred" whenever PostNet answered with its errors object, for example when the courier rejected the account
+* Fixed the Create Waybill button's click handler being attached twice on some order screens
+* Requires the PostNet API released alongside this version for the collection date and rebooking features
+
 = 1.0.20 =
 * The "Collect at PostNet" shipping line on invoices, order emails, the order confirmation page and My Account now names the store the customer chose, for example "R 109.00 via Collect at PostNet (EDENVALE)"
 * Existing orders pick this up as well, so re-generating an older invoice shows the store

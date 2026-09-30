@@ -1,0 +1,142 @@
+/* PostNet order screen: returns and replacements panel */
+
+.postnet-shipments {
+  clear: both;
+  margin-top: 20px;
+  padding: 15px;
+  background: #f9f9f9;
+  border-left: 4px solid #2271b1;
+}
+
+.postnet-shipments h3 {
+  margin-top: 0;
+}
+
+.postnet-shipments h4 {
+  margin: 12px 0 6px;
+}
+
+.postnet-shipments .postnet-shipments-table {
+  margin-bottom: 12px;
+}
+
+.postnet-shipments .postnet-shipments-table th,
+.postnet-shipments .postnet-shipments-table td {
+  vertical-align: top;
+}
+
+.postnet-shipments .postnet-shipments-table small {
+  color: #646970;
+  display: block;
+}
+
+.postnet-shipments .postnet-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  background: #dcdcde;
+  color: #1d2327;
+}
+
+.postnet-shipments .postnet-badge-booked { background: #c6e1c6; color: #1e4620; }
+.postnet-shipments .postnet-badge-failed { background: #eba3a3; color: #5c0000; }
+.postnet-shipments .postnet-badge-pending { background: #f8dda7; color: #573b00; }
+.postnet-shipments .postnet-badge-paid { background: #c6e1c6; color: #1e4620; }
+
+.postnet-shipments .postnet-actions {
+  margin: 10px 0;
+}
+
+.postnet-shipments .postnet-actions .button {
+  margin-right: 6px;
+}
+
+.postnet-shipments .postnet-rl-form {
+  margin-top: 12px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #c3c4c7;
+}
+
+.postnet-shipments .postnet-rl-form table.postnet-items {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.postnet-shipments .postnet-rl-form table.postnet-items input[type="number"] {
+  width: 70px;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-field {
+  margin: 8px 0;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-field label.postnet-field-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-field input[type="text"],
+.postnet-shipments .postnet-rl-form .postnet-field select {
+  min-width: 260px;
+  max-width: 100%;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-field input[type="number"] {
+  width: 110px;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-field .description {
+  color: #646970;
+  font-style: italic;
+  margin: 3px 0 0;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.postnet-shipments .postnet-rl-form .postnet-cols > .postnet-field {
+  flex: 1 1 220px;
+}
+
+.postnet-shipments .postnet-rl-message {
+  margin: 10px 0 0;
+}
+
+.postnet-shipments .postnet-rl-message p {
+  margin: 0.5em 0;
+}
+
+.postnet-shipments .postnet-inline-form {
+  margin-top: 6px;
+}
+
+.postnet-shipments .postnet-inline-form input {
+  margin-right: 4px;
+}
+
+.postnet-shipments .postnet-pay-link {
+  width: 100%;
+  max-width: 320px;
+  font-size: 11px;
+}
+
+.postnet-shipments .spinner {
+  float: none;
+  margin: 0 0 0 6px;
+  vertical-align: middle;
+}
+
+.postnet-payment-notice {
+  clear: both;
+  margin-top: 20px;
+  padding: 12px 15px;
+  background: #fcf9e8;
+  border-left: 4px solid #dba617;
+}
