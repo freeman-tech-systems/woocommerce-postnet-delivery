@@ -1307,14 +1307,17 @@ function wc_postnet_delivery_rebook_collection($order, $shipment_id, $pickup_dat
   // The courier keeps the original slot when it reports the collection as
   // already booked, so only a fresh booking takes the requested date.
   $already_booked = $result['ok'] && !empty($result['body']->already_booked);
-  if (!$already_booked) {
+  if ($result['ok'] && !$already_booked) {
     $record['pickup_date'] = $pickup['date'];
     $record['ready_time'] = $pickup['ready_time'];
   }
 
   if (!$result['ok']) {
-    $record['status'] = 'collection_failed';
-    $record['collection_error'] = $result['error'];
+    // A refusal never cancels a collection the courier already holds.
+    if (empty($record['collection_reference'])) {
+      $record['status'] = 'collection_failed';
+      $record['collection_error'] = $result['error'];
+    }
     wc_postnet_delivery_put_shipment($order, $record);
     /* translators: 1: reference, 2: error */
     $order->add_order_note(sprintf(__('Collection for %1$s could not be rebooked: %2$s', 'delivery-options-postnet-woocommerce'), $record['reference'], $result['error']));
