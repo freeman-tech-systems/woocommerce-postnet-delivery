@@ -1304,8 +1304,13 @@ function wc_postnet_delivery_rebook_collection($order, $shipment_id, $pickup_dat
 
   $result = wc_postnet_delivery_api_post(POSTNET_API_COLLECTION_PATH, $data, $options);
   $record['attempted_at'] = current_time('mysql');
-  $record['pickup_date'] = $pickup['date'];
-  $record['ready_time'] = $pickup['ready_time'];
+  // The courier keeps the original slot when it reports the collection as
+  // already booked, so only a fresh booking takes the requested date.
+  $already_booked = $result['ok'] && !empty($result['body']->already_booked);
+  if (!$already_booked) {
+    $record['pickup_date'] = $pickup['date'];
+    $record['ready_time'] = $pickup['ready_time'];
+  }
 
   if (!$result['ok']) {
     $record['status'] = 'collection_failed';
@@ -1320,11 +1325,19 @@ function wc_postnet_delivery_rebook_collection($order, $shipment_id, $pickup_dat
   $record['collection_error'] = '';
   $record['collection_reference'] = isset($result['body']->collection_reference) ? sanitize_text_field($result['body']->collection_reference) : '';
   wc_postnet_delivery_put_shipment($order, $record);
-  $order->add_order_note(sprintf(
-    /* translators: 1: reference, 2: collection reference, 3: date, 4: time */
-    __('Collection for %1$s booked, reference %2$s, pickup %3$s from %4$s.', 'delivery-options-postnet-woocommerce'),
-    $record['reference'], $record['collection_reference'], $record['pickup_date'], $record['ready_time']
-  ));
+  if ($already_booked) {
+    $order->add_order_note(sprintf(
+      /* translators: 1: reference, 2: collection reference */
+      __('The courier reports the collection for %1$s was already booked, reference %2$s. The original collection slot stands; contact the courier to change it.', 'delivery-options-postnet-woocommerce'),
+      $record['reference'], $record['collection_reference']
+    ));
+  } else {
+    $order->add_order_note(sprintf(
+      /* translators: 1: reference, 2: collection reference, 3: date, 4: time */
+      __('Collection for %1$s booked, reference %2$s, pickup %3$s from %4$s.', 'delivery-options-postnet-woocommerce'),
+      $record['reference'], $record['collection_reference'], $record['pickup_date'], $record['ready_time']
+    ));
+  }
 
   if ($record['type'] === POSTNET_SHIPMENT_TYPE_RETURN) {
     wc_postnet_delivery_fire_shipment_email($order, $record['id'], 'wc_postnet_delivery_return_booked');

@@ -95,7 +95,7 @@ When Multi Site Mode is enabled:
 * Send a replacement: a second waybill under the same order for the items you choose, with the service and number of boxes selectable and the delivery cost prefilled from your Fixed or Variable rates
 * Optional payment link for either: when the customer pays, a pending payment order is created with one fee line and you get a pay-for-order link to copy or email. When the fault is yours, choose "We do" and nothing is charged
 * Returns and replacements are independent of each other and can be repeated on the same order; each gets its own reference (for example 1042-RET1, 1042-REP1)
-* If the courier could not book the collection, the waybill still stands and a "Rebook collection" button books it again for another date
+* If the courier could not book the collection, the waybill still stands and a "Rebook collection" button books it again for another date. A collection the courier has already accepted cannot be moved through the API; contact the courier to change its date
 * New customer emails "PostNet Return Collection Booked" and "PostNet Replacement Shipped", controlled by the existing Waybill Email switch and customisable under WooCommerce > Settings > Emails. Returns and replacements are also listed on the order page, in My Account and in order emails
 * New settings: Returns Go To, Return Collection Cost, and Return Address
 * Fixed the real reason for a PostNet API rejection never being shown: the order screen said "Unknown error occurred" whenever PostNet answered with its errors object, for example when the courier rejected the account

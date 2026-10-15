@@ -90,7 +90,7 @@ Payload to `process_plugin_order`:
 - Return to door: `service_type` = main or regional Express or Economy from the `is-main` lookup on the **seller's** postcode; `receiver_*` = the return address (single site) or the chosen collection address (Multi Site Mode).
 - `order_number` = `{order}-RET{n}`; `order_items` = selected lines with per-unit weight and dimensions; `order_total` = value of the selected items incl. tax plus the charge to the customer; `shipping_total` = the charge ex tax (0 when seller pays); `tax_total` accordingly.
 
-Response handling: waybill fields stored on the record; `collection_reference` on success; `collection_error` sets status `collection_failed` and shows a **Rebook collection** action which calls the new `process_plugin_collection` endpoint with the same addresses and a fresh pickup date. HTTP 400 stores the parsed `errors` object as the error text with status `failed`.
+Response handling: waybill fields stored on the record; `collection_reference` on success; `collection_error` sets status `collection_failed` and shows a **Rebook collection** action which calls the new `process_plugin_collection` endpoint with the same addresses and a fresh pickup date. Rebooking is offered only while no collection exists: Aramex refuses a second collection on a waybill it has accepted (status 25) and returns the existing reference, which the API passes back as an idempotent success flagged `already_booked` (found during live QA on 2026-10-15). HTTP 400 stores the parsed `errors` object as the error text with status `failed`.
 
 If payer is customer and cost > 0, a child order is created (section 7) and its pay URL is shown. Order note on the parent. Customer email (section 8).
 

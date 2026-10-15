@@ -287,9 +287,11 @@ function wc_postnet_delivery_render_shipments_table($order, array $shipments) {
       if (!empty($shipment['collection_error'])) {
         echo '<small style="color:#b32d2e;">' . esc_html($shipment['collection_error']) . '</small>';
       }
-      if (!empty($shipment['waybill_number']) && !empty($shipment['sender'])) {
+      // The courier refuses a second collection on a waybill it has already
+      // accepted, so rebooking is only offered while none exists.
+      if (!empty($shipment['waybill_number']) && !empty($shipment['sender']) && $shipment['status'] === 'collection_failed') {
         $default = wc_postnet_delivery_default_pickup(current_time('timestamp'));
-        echo '<button type="button" class="button button-small postnet-rebook-toggle">' . esc_html($shipment['status'] === 'collection_failed' ? __('Rebook collection', 'delivery-options-postnet-woocommerce') : __('Change collection date', 'delivery-options-postnet-woocommerce')) . '</button>';
+        echo '<button type="button" class="button button-small postnet-rebook-toggle">' . esc_html__('Rebook collection', 'delivery-options-postnet-woocommerce') . '</button>';
         echo '<div class="postnet-inline-form" style="display:none;">';
         echo '<input type="date" class="postnet-rebook-date" value="' . esc_attr($default['date']) . '" min="' . esc_attr(current_time('Y-m-d')) . '" />';
         echo '<input type="time" class="postnet-rebook-time" value="' . esc_attr($default['ready_time']) . '" max="16:59" />';
