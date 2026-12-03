@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Plugin Name: Delivery Options For PostNet
  * Plugin URI: https://github.com/freeman-tech-systems/woocommerce-postnet-delivery
  * Description: Adds PostNet delivery options to WooCommerce checkout.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Freeman Tech Systems
  * Author URI: https://github.com/freeman-tech-systems
  * License: GPL2
@@ -110,7 +110,7 @@ function wc_postnet_delivery_settings_init() {
         'regional_centre_economy_fee' => '',
         'main_centre_express_fee' => '',
         'main_centre_economy_fee' => '',
-        'order_amount_threshold' => '',
+        'free_thresholds' => array(),
         'postnet_store' => '',
         'postnet_api_key' => '',
         'postnet_api_passcode' => '',
@@ -319,9 +319,35 @@ function wc_postnet_delivery_options_page() {
           </td>
         </tr>
         <tr>
-          <th scope="row"><label for="order_amount_threshold"><?php echo esc_html__('Order Amount Threshold', 'delivery-options-postnet-woocommerce'); ?></label></th>
+          <th scope="row"><?php echo esc_html__('Free Delivery Over', 'delivery-options-postnet-woocommerce'); ?></th>
           <td>
-            <input type="number" name="wc_postnet_delivery_options[order_amount_threshold]" value="<?php echo esc_attr(isset($options['order_amount_threshold']) ? $options['order_amount_threshold'] : ''); ?>" required />
+            <table class="widefat striped postnet-free-thresholds-table" style="max-width:520px;">
+              <thead>
+                <tr>
+                  <th><?php echo esc_html__('Service', 'delivery-options-postnet-woocommerce'); ?></th>
+                  <th><?php echo esc_html__('Free when the order subtotal reaches (R)', 'delivery-options-postnet-woocommerce'); ?></th>
+                </tr>
+              </thead>
+              <tbody>
+                <?php
+                $free_thresholds = wc_postnet_delivery_free_thresholds($options);
+                $enabled_for_free = isset($options['service_type']) ? (array) $options['service_type'] : array();
+                foreach (wc_postnet_delivery_service_types() as $service_key => $service_name) {
+                  $field_id = 'free_threshold_' . $service_key;
+                  ?>
+                  <tr data-service="<?php echo esc_attr($service_key); ?>">
+                    <td><label for="<?php echo esc_attr($field_id); ?>"><?php echo esc_html($service_name); ?></label></td>
+                    <td>
+                      <input type="number" step="any" min="0" id="<?php echo esc_attr($field_id); ?>" name="wc_postnet_delivery_options[free_thresholds][<?php echo esc_attr($service_key); ?>]" value="<?php echo esc_attr($free_thresholds[$service_key]); ?>" />
+                      <span class="description postnet-free-threshold-disabled" style="<?php echo in_array($service_key, $enabled_for_free) ? 'display:none;' : ''; ?>"><?php echo esc_html__('Service not enabled above, so this has no effect.', 'delivery-options-postnet-woocommerce'); ?></span>
+                    </td>
+                  </tr>
+                  <?php
+                }
+                ?>
+              </tbody>
+            </table>
+            <p class="description"><?php echo esc_html__('A service is offered at R0 once the cart subtotal (before coupons) reaches its amount; the other services keep their normal price. Leave blank for never free. For example, fill in PostNet to PostNet only to make collecting at PostNet free, or the same amount on every service to make all delivery free.', 'delivery-options-postnet-woocommerce'); ?></p>
           </td>
         </tr>
         <tr>
@@ -631,7 +657,7 @@ function wc_postnet_delivery_enqueue_scripts($hook) {
   // Check if we are on the settings page of our plugin
   if ($hook == 'woocommerce_page_wc_postnet_delivery') {
     // Enqueue our script
-    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.0.8', true);
+    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.0', true);
     
     // Enqueue SweetAlert for nice alerts
     wp_enqueue_script('sweetalert2', 'https://cdn.jsdelivr.net/npm/sweetalert2@11', array(), '11.0', true);
@@ -785,7 +811,9 @@ function wc_postnet_delivery_configure_shipping_options() {
       }
     }
 
-    if (!$found) {
+    // The Free Shipping method is no longer offered at checkout (free delivery
+    // is a per-service threshold), so it is only kept where it already exists.
+    if (!$found && $internal_id !== POSTNET_METHOD_ID_FREE) {
       $instance_id = wc_postnet_delivery_create_shipping_option($zone, 'flat_rate', $default_title);
       if ($instance_id > 0) {
         $instance_ids[$internal_id] = $instance_id;
@@ -873,60 +901,37 @@ function wc_postnet_delivery_custom_shipping_methods_logic($rates, $package) {
   $is_main = $main_check ? $main_check->main : false;
   $subtotal = $package['cart_subtotal'];
   $options = get_option('wc_postnet_delivery_options');
-  $order_amount_threshold = isset($options['order_amount_threshold']) ? $options['order_amount_threshold'] : 0;
-  $postnet_to_postnet_fee = isset($options['postnet_to_postnet_fee']) ? $options['postnet_to_postnet_fee'] : 0;
   $enabled_services = isset($options['service_type']) ? $options['service_type'] : array();
-  $free_shipping = $order_amount_threshold > 0 && $subtotal >= $order_amount_threshold;
-  $rate_mode = isset($options['rate_mode']) ? $options['rate_mode'] : 'fixed';
+  $free_thresholds = wc_postnet_delivery_free_thresholds($options);
+  $centre = $is_main ? 'main_centre_' : 'regional_centre_';
 
   $postnet_rate_free = wc_postnet_delivery_get_postnet_rate_id(POSTNET_METHOD_ID_FREE);
   $postnet_rate_store = wc_postnet_delivery_get_postnet_rate_id(POSTNET_METHOD_ID_STORE);
   $postnet_rate_express = wc_postnet_delivery_get_postnet_rate_id(POSTNET_METHOD_ID_EXPRESS);
   $postnet_rate_economy = wc_postnet_delivery_get_postnet_rate_id(POSTNET_METHOD_ID_ECONOMY);
 
+  // Which service each PostNet rate stands for at this address. Main or regional
+  // centre is decided by the postcode, as the fees are.
+  $rate_services = array();
+  if ($postnet_rate_store !== null) $rate_services[$postnet_rate_store] = 'postnet_to_postnet';
+  if ($postnet_rate_express !== null) $rate_services[$postnet_rate_express] = $centre . 'express';
+  if ($postnet_rate_economy !== null) $rate_services[$postnet_rate_economy] = $centre . 'economy';
+
   foreach ($rates as $rate_id => $rate) {
+    // Free delivery is now a per-service threshold that prices the service at
+    // R0, so the old Free Shipping method is never offered. It stays in the
+    // shipping zone for orders placed with it before.
     if ($rate_id === $postnet_rate_free) {
-      if (!$free_shipping) unset($rates[$rate_id]);
+      unset($rates[$rate_id]);
       continue;
     }
-    if ($rate_id === $postnet_rate_store) {
-      if (!$free_shipping && in_array('postnet_to_postnet', $enabled_services)){
-        $rate->cost = ($rate_mode === 'variable')
-          ? wc_postnet_delivery_service_rate($package, 'postnet_to_postnet', $options)
-          : floatval($postnet_to_postnet_fee);
-      } else {
-        unset($rates[$rate_id]);
-      }
+    if (!isset($rate_services[$rate_id])) continue;
+    $service = $rate_services[$rate_id];
+    if (!in_array($service, $enabled_services)) {
+      unset($rates[$rate_id]);
       continue;
     }
-    if ($rate_id === $postnet_rate_express) {
-      if (!$free_shipping && $is_main && in_array('main_centre_express', $enabled_services)){
-        $rate->cost = ($rate_mode === 'variable')
-          ? wc_postnet_delivery_service_rate($package, 'main_centre_express', $options)
-          : (isset($options['main_centre_express_fee']) ? floatval($options['main_centre_express_fee']) : 0);
-      } else if (!$free_shipping && !$is_main && in_array('regional_centre_express', $enabled_services)){
-        $rate->cost = ($rate_mode === 'variable')
-          ? wc_postnet_delivery_service_rate($package, 'regional_centre_express', $options)
-          : (isset($options['regional_centre_express_fee']) ? floatval($options['regional_centre_express_fee']) : 0);
-      } else {
-        unset($rates[$rate_id]);
-      }
-      continue;
-    }
-    if ($rate_id === $postnet_rate_economy) {
-      if (!$free_shipping && $is_main && in_array('main_centre_economy', $enabled_services)){
-        $rate->cost = ($rate_mode === 'variable')
-          ? wc_postnet_delivery_service_rate($package, 'main_centre_economy', $options)
-          : (isset($options['main_centre_economy_fee']) ? floatval($options['main_centre_economy_fee']) : 0);
-      } else if (!$free_shipping && !$is_main && in_array('regional_centre_economy', $enabled_services)){
-        $rate->cost = ($rate_mode === 'variable')
-          ? wc_postnet_delivery_service_rate($package, 'regional_centre_economy', $options)
-          : (isset($options['regional_centre_economy_fee']) ? floatval($options['regional_centre_economy_fee']) : 0);
-      } else {
-        unset($rates[$rate_id]);
-      }
-      continue;
-    }
+    $rate->cost = wc_postnet_delivery_service_cost($package, $service, $options, $subtotal, $free_thresholds);
   }
 
   return $rates;
@@ -974,6 +979,44 @@ function wc_postnet_delivery_service_rate($package, $service, $options) {
   $included = isset($cfg['included_kg']) ? (float) $cfg['included_kg'] : 0;
   $per_kg   = isset($cfg['per_kg']) ? (float) $cfg['per_kg'] : 0;
   return wc_postnet_delivery_calc_tiered_rate($weight, $base, $included, $per_kg);
+}
+
+/**
+ * Free-delivery threshold per service from the plugin options, carrying the old
+ * single Order Amount Threshold over to Express until the settings are saved.
+ *
+ * @param array|null $options Plugin options; read from the database when null.
+ * @return array Service key => float threshold, or '' when the service is never free.
+ */
+function wc_postnet_delivery_free_thresholds($options = null) {
+  if ($options === null) {
+    $options = get_option('wc_postnet_delivery_options', array());
+  }
+  if (!is_array($options)) {
+    $options = array();
+  }
+  return wc_postnet_delivery_calc_free_thresholds(
+    array_keys(wc_postnet_delivery_service_types()),
+    isset($options['free_thresholds']) ? $options['free_thresholds'] : null,
+    isset($options['order_amount_threshold']) ? $options['order_amount_threshold'] : 0
+  );
+}
+
+/**
+ * What the customer pays for a service: R0 once the subtotal reaches the
+ * service's free-delivery threshold, otherwise its Fixed or Variable rate.
+ */
+function wc_postnet_delivery_service_cost($package, $service, $options, $subtotal, $free_thresholds) {
+  $threshold = isset($free_thresholds[$service]) ? $free_thresholds[$service] : '';
+  if (wc_postnet_delivery_calc_is_free($subtotal, $threshold)) {
+    return 0.0;
+  }
+  $rate_mode = isset($options['rate_mode']) ? $options['rate_mode'] : 'fixed';
+  if ($rate_mode === 'variable') {
+    return wc_postnet_delivery_service_rate($package, $service, $options);
+  }
+  $fee_key = $service . '_fee';
+  return isset($options[$fee_key]) ? floatval($options[$fee_key]) : 0;
 }
 
 function wc_postnet_delivery_fetch_stores() {
@@ -1706,9 +1749,18 @@ function wc_postnet_delivery_sanitize_options($input) {
     ? floatval($input['main_centre_economy_fee']) 
     : '';
   
-  $sanitized['order_amount_threshold'] = isset($input['order_amount_threshold']) 
-    ? floatval($input['order_amount_threshold']) 
-    : '';
+  // Free-delivery threshold per service ('' = never free). When the input has
+  // none (a save that did not come from the settings form), carry over what the
+  // store has now, including the old single Order Amount Threshold.
+  $sanitized['free_thresholds'] = array();
+  if (isset($input['free_thresholds']) && is_array($input['free_thresholds'])) {
+    foreach (array_keys(wc_postnet_delivery_service_types()) as $service) {
+      $value = isset($input['free_thresholds'][$service]) ? trim((string) $input['free_thresholds'][$service]) : '';
+      $sanitized['free_thresholds'][$service] = ($value !== '' && floatval($value) > 0) ? floatval($value) : '';
+    }
+  } else {
+    $sanitized['free_thresholds'] = wc_postnet_delivery_free_thresholds($input);
+  }
 
   // Sanitize store code
   $sanitized['postnet_store'] = isset($input['postnet_store']) 

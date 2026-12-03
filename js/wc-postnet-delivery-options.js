@@ -18,6 +18,18 @@
     $('#rate_mode').on('change', postnetToggleRateMode);
     postnetToggleRateMode();
 
+    // Free delivery thresholds: flag services that are not enabled, as they have no effect
+    var $serviceBoxes = $('input[name="wc_postnet_delivery_options[service_type][]"]');
+    function postnetToggleFreeThresholdNotes() {
+      $('.postnet-free-thresholds-table tr[data-service]').each(function() {
+        var service = $(this).data('service');
+        var enabled = $serviceBoxes.filter(function() { return this.value === service; }).is(':checked');
+        $(this).find('.postnet-free-threshold-disabled').toggle(!enabled);
+      });
+    }
+    $serviceBoxes.on('change', postnetToggleFreeThresholdNotes);
+    postnetToggleFreeThresholdNotes();
+
     // Multi Site Mode toggle functionality
     $('input[name="wc_postnet_delivery_options[multi_site_mode]"]').on('change', function() {
       if ($(this).is(':checked')) {
