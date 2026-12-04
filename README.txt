@@ -4,14 +4,14 @@ Tags: WooCommerce, PostNet, Shipping, Delivery
 Requires at least: 4.0
 Tested up to: 6.7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL v2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Delivery Options For PostNet is a plugin that adds PostNet delivery options to your WooCommerce store.
 
 == Description ==
-Delivery Options For PostNet is a plugin that adds PostNet delivery options to your WooCommerce store. Offer customers the flexibility to choose from various PostNet shipping methods such as Free Shipping, PostNet to PostNet, Express, and Economy.
+Delivery Options For PostNet is a plugin that adds PostNet delivery options to your WooCommerce store. Offer customers the flexibility to choose from various PostNet shipping methods such as PostNet to PostNet, Express, and Economy, each of which can be made free above an order amount you set.
 
 This plugin integrates with PostNet's API to provide real-time shipping rates, generate waybills, and notify stores about new orders. By using this plugin, you agree that order data will be sent to PostNet for processing.
 
@@ -28,6 +28,7 @@ By using this plugin, you agree to PostNet's terms of service and privacy policy
 
 == Features ==
 * Multiple Shipping Options: Provide different shipping methods to your customers.
+* Free Delivery Per Service: Set a "free when the order reaches" amount for each PostNet service, for example free collection at PostNet over R500 while door delivery stays paid.
 * Easy Configuration: Simple setup and configuration in the WooCommerce settings.
 * WooCommerce Compatibility: Compatible with the latest version of WooCommerce.
 * Customizable: Modify the shipping methods according to your store's needs.
@@ -89,6 +90,13 @@ When Multi Site Mode is enabled:
 * The selected collection address will be used as the originating address on the waybill
 
 == Changelog ==
+= 1.2.0 =
+* Free delivery is now set per service: the single "Order Amount Threshold" is replaced by a "Free Delivery Over" amount for each of PostNet to PostNet, Regional Centre Express and Economy, and Main Centre Express and Economy
+* Once the cart subtotal reaches a service's amount, that service is offered at R0 and the other services keep their normal price. Leave an amount blank for never free. This lets you, for example, make collecting at PostNet free over a set amount while door delivery stays paid
+* Upgrading keeps your current cost: an existing Order Amount Threshold carries over to the two Express services, which is what the old "PostNet Free Shipping" option sent. Over the threshold, customers now also see Collect at PostNet and Economy at their normal price. Review the new amounts on the PostNet Delivery settings page and save
+* The "PostNet Free Shipping" method is no longer offered at checkout and is no longer created by "Configure PostNet Shipping". On existing stores it stays in the South Africa shipping zone; do not delete it while orders placed with it still need a waybill, return or replacement
+* The settings page flags a free delivery amount entered for a service that is not enabled
+
 = 1.1.0 =
 * New "PostNet Returns & Replacements" panel on the order screen
 * Book a return collection: the courier collects the returned items from the customer's address and delivers them to your PostNet store or to your Return Address (or a collection address in Multi Site Mode). Pick the items and quantities, the collection date and ready time, the reason, and who pays
