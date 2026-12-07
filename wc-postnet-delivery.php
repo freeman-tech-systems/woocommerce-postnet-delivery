@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Plugin Name: Delivery Options For PostNet
  * Plugin URI: https://github.com/freeman-tech-systems/woocommerce-postnet-delivery
  * Description: Adds PostNet delivery options to WooCommerce checkout.
- * Version: 1.2.0
+ * Version: 1.2.1
  * Author: Freeman Tech Systems
  * Author URI: https://github.com/freeman-tech-systems
  * License: GPL2
@@ -657,7 +657,7 @@ function wc_postnet_delivery_enqueue_scripts($hook) {
   // Check if we are on the settings page of our plugin
   if ($hook == 'woocommerce_page_wc_postnet_delivery') {
     // Enqueue our script
-    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.0', true);
+    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.1', true);
     
     // Enqueue SweetAlert for nice alerts
     wp_enqueue_script('sweetalert2', 'https://cdn.jsdelivr.net/npm/sweetalert2@11', array(), '11.0', true);
@@ -2392,6 +2392,8 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
     'origin_store' => $options['postnet_store'],
     'destination_store' => $destination_store ? $destination_store[0] : '',
     'receiver_street_address' => $order->get_shipping_address_1(),
+    // complex or estate name and unit number; printed as its own line on the waybill
+    'receiver_other_address' => $order->get_shipping_address_2(),
     'receiver_suburb' => $order->get_shipping_city(),
     'receiver_postal_code' => $order->get_shipping_postcode(),
     'receiver_name' => $order->get_formatted_shipping_full_name(),

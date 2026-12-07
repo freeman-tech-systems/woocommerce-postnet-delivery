@@ -4,7 +4,7 @@ Tags: WooCommerce, PostNet, Shipping, Delivery
 Requires at least: 4.0
 Tested up to: 6.7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPL v2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,9 @@ When Multi Site Mode is enabled:
 * The selected collection address will be used as the originating address on the waybill
 
 == Changelog ==
+= 1.2.1 =
+* Door delivery waybills now carry the customer's second address line (complex or estate name, unit number) as its own line under the street address. Before this, the courier only saw the first line and could not find customers in estates and complexes
+
 = 1.2.0 =
 * Free delivery is now set per service: the single "Order Amount Threshold" is replaced by a "Free Delivery Over" amount for each of PostNet to PostNet, Regional Centre Express and Economy, and Main Centre Express and Economy
 * Once the cart subtotal reaches a service's amount, that service is offered at R0 and the other services keep their normal price. Leave an amount blank for never free. This lets you, for example, make collecting at PostNet free over a set amount while door delivery stays paid
