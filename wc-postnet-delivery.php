@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Plugin Name: Delivery Options For PostNet
  * Plugin URI: https://github.com/freeman-tech-systems/woocommerce-postnet-delivery
  * Description: Adds PostNet delivery options to WooCommerce checkout.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Author: Freeman Tech Systems
  * Author URI: https://github.com/freeman-tech-systems
  * License: GPL2
@@ -657,7 +657,7 @@ function wc_postnet_delivery_enqueue_scripts($hook) {
   // Check if we are on the settings page of our plugin
   if ($hook == 'woocommerce_page_wc_postnet_delivery') {
     // Enqueue our script
-    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.1', true);
+    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.2', true);
     
     // Enqueue SweetAlert for nice alerts
     wp_enqueue_script('sweetalert2', 'https://cdn.jsdelivr.net/npm/sweetalert2@11', array(), '11.0', true);
@@ -1454,6 +1454,20 @@ function wc_postnet_delivery_waybill_order_items($order) {
  * @return array|null array('code' => string, 'name' => string), or null when no store was chosen
  */
 function wc_postnet_delivery_get_order_destination_store($order) {
+  // The store picker and its cookie save a store whatever delivery the
+  // customer chose, so a door delivery order can carry one it never uses.
+  // Only a "Collect at PostNet" order has a destination store.
+  $is_store_order = false;
+  foreach ($order->get_items('shipping') as $shipping_item) {
+    if (wc_postnet_delivery_get_postnet_internal_id_for_rate($shipping_item->get_method_id() . ':' . $shipping_item->get_instance_id()) === POSTNET_METHOD_ID_STORE) {
+      $is_store_order = true;
+      break;
+    }
+  }
+  if (!$is_store_order) {
+    return null;
+  }
+
   $raw = get_post_meta($order->get_id(), 'Destination Store', true);
   if (empty($raw)) {
     $raw = $order->get_meta('Destination Store', true);
@@ -2361,7 +2375,7 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
 
   $postnet_internal_id = wc_postnet_delivery_get_postnet_internal_id_for_rate($chosen_method);
   $service_type = ($is_main ? 'main' : 'regional').'_centre_';
-  $destination_store = json_decode(get_post_meta($order->get_id(), 'Destination Store', true));
+  $destination_store = wc_postnet_delivery_get_order_destination_store($order);
 
   switch ($postnet_internal_id) {
     case POSTNET_METHOD_ID_FREE:
@@ -2390,7 +2404,7 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
     'waybill_option' => 'user_specified',
     'service_type' => $service_type,
     'origin_store' => $options['postnet_store'],
-    'destination_store' => $destination_store ? $destination_store[0] : '',
+    'destination_store' => $destination_store ? $destination_store['code'] : '',
     'receiver_street_address' => $order->get_shipping_address_1(),
     // complex or estate name and unit number; printed as its own line on the waybill
     'receiver_other_address' => $order->get_shipping_address_2(),
