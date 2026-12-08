@@ -64,5 +64,11 @@ check('main express', wc_postnet_delivery_door_service_key(true, 'express'), 'ma
 check('regional economy', wc_postnet_delivery_door_service_key(false, 'economy'), 'regional_centre_economy');
 check('unknown level -> economy', wc_postnet_delivery_door_service_key(true, 'fast'), 'main_centre_economy');
 
+// outbound waybill receiver names
+check('no company -> person', wc_postnet_delivery_waybill_receiver_names('', 'Jane Smith', 'Jane'), array('name' => 'Jane Smith', 'contact_person' => 'Jane'));
+check('blank company -> person', wc_postnet_delivery_waybill_receiver_names('  ', 'Jane Smith', 'Jane'), array('name' => 'Jane Smith', 'contact_person' => 'Jane'));
+check('company -> company, full name contact', wc_postnet_delivery_waybill_receiver_names(' Acme (Pty) Ltd ', 'Jane Smith', 'Jane'), array('name' => 'Acme (Pty) Ltd', 'contact_person' => 'Jane Smith'));
+check('company, no shipping name -> billing first name contact', wc_postnet_delivery_waybill_receiver_names('Acme', '', 'Jane'), array('name' => 'Acme', 'contact_person' => 'Jane'));
+
 echo $failures ? "\n$failures FAILED\n" : "\nALL PASSED\n";
 exit($failures ? 1 : 0);
