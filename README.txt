@@ -4,7 +4,7 @@ Tags: WooCommerce, PostNet, Shipping, Delivery
 Requires at least: 4.0
 Tested up to: 6.7.2
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPL v2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,9 @@ When Multi Site Mode is enabled:
 * The selected collection address will be used as the originating address on the waybill
 
 == Changelog ==
+= 1.2.3 =
+* Door delivery waybills now use the shipping company name, when the customer gives one, as the receiver, with the customer's full name as the contact person. Before this, the company was left off and the courier saw only the customer's name
+
 = 1.2.2 =
 * Door delivery orders no longer show a "Destination Store". The store picker could save a store on any order, so a door delivery order showed (and offered replacements to) a PostNet store the customer never chose. Existing orders are corrected too
 

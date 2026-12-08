@@ -181,3 +181,24 @@ function wc_postnet_delivery_door_service_key($is_main, $level) {
   $level = ($level === 'express') ? 'express' : 'economy';
   return ($is_main ? 'main' : 'regional') . '_centre_' . $level;
 }
+
+/**
+ * Receiver name and contact person for an outbound order waybill.
+ * When the customer gave a company, the company is the receiver and the
+ * person's full name is the contact; otherwise the person is the receiver
+ * and the billing first name stays the contact, as before.
+ *
+ * @param string $company    shipping company
+ * @param string $full_name  shipping first and last name
+ * @param string $first_name billing first name
+ * @return array array('name' => string, 'contact_person' => string)
+ */
+function wc_postnet_delivery_waybill_receiver_names($company, $full_name, $first_name) {
+  $company = trim((string) $company);
+  $full_name = trim((string) $full_name);
+  $first_name = trim((string) $first_name);
+  if ($company === '') {
+    return array('name' => $full_name, 'contact_person' => $first_name);
+  }
+  return array('name' => $company, 'contact_person' => $full_name !== '' ? $full_name : $first_name);
+}

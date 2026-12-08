@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Plugin Name: Delivery Options For PostNet
  * Plugin URI: https://github.com/freeman-tech-systems/woocommerce-postnet-delivery
  * Description: Adds PostNet delivery options to WooCommerce checkout.
- * Version: 1.2.2
+ * Version: 1.2.3
  * Author: Freeman Tech Systems
  * Author URI: https://github.com/freeman-tech-systems
  * License: GPL2
@@ -657,7 +657,7 @@ function wc_postnet_delivery_enqueue_scripts($hook) {
   // Check if we are on the settings page of our plugin
   if ($hook == 'woocommerce_page_wc_postnet_delivery') {
     // Enqueue our script
-    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.2', true);
+    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.3', true);
     
     // Enqueue SweetAlert for nice alerts
     wp_enqueue_script('sweetalert2', 'https://cdn.jsdelivr.net/npm/sweetalert2@11', array(), '11.0', true);
@@ -2397,6 +2397,13 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
       ));
   }
   
+  // A company, when given, is the receiver and the person its contact.
+  $receiver_names = wc_postnet_delivery_waybill_receiver_names(
+    $order->get_shipping_company(),
+    $order->get_formatted_shipping_full_name(),
+    $order->get_billing_first_name()
+  );
+
   // Define the base data to send
   $data = [
     'online_store_name' => get_bloginfo('name'),
@@ -2410,8 +2417,8 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
     'receiver_other_address' => $order->get_shipping_address_2(),
     'receiver_suburb' => $order->get_shipping_city(),
     'receiver_postal_code' => $order->get_shipping_postcode(),
-    'receiver_name' => $order->get_formatted_shipping_full_name(),
-    'receiver_contact_person' => $order->get_billing_first_name(),
+    'receiver_name' => $receiver_names['name'],
+    'receiver_contact_person' => $receiver_names['contact_person'],
     'receiver_contact_number' => $order->get_billing_phone(),
     'order_number' => $order->get_order_number(),
     'order_total' => (float) $order->get_total(),
