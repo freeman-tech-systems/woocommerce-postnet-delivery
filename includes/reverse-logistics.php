@@ -1203,6 +1203,12 @@ function wc_postnet_delivery_send_replacement($order, array $input) {
     'order_items'       => wc_postnet_delivery_lines_to_api_items($lines),
   ), $receiver_fields, wc_postnet_delivery_shipment_totals($lines, $charge['cost'], $charge_tax));
 
+  // A replacement goes to the same door as the order, so it carries the same delivery note.
+  $special_instructions = wc_postnet_delivery_waybill_special_instructions($order->get_customer_note(), $resolved['service_type']);
+  if ($special_instructions !== '') {
+    $data['special_instructions'] = $special_instructions;
+  }
+
   $sender_fields = array();
   $pickup = array('date' => '', 'ready_time' => '');
   $collection_address_index = '';

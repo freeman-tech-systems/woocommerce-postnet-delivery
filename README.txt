@@ -4,7 +4,7 @@ Tags: WooCommerce, PostNet, Shipping, Delivery
 Requires at least: 4.0
 Tested up to: 6.7.2
 Requires PHP: 7.4
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPL v2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,9 @@ When Multi Site Mode is enabled:
 * The selected collection address will be used as the originating address on the waybill
 
 == Changelog ==
+= 1.2.4 =
+* Door delivery waybills and replacements now carry the customer's order note ("Notes about your order" at checkout) as special instructions, which the courier prints on the label for the driver. Collect at PostNet orders and returns are unchanged
+
 = 1.2.3 =
 * Door delivery waybills now use the shipping company name, when the customer gives one, as the receiver, with the customer's full name as the contact person. Before this, the company was left off and the courier saw only the customer's name
 

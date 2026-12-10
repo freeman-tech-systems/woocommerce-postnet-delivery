@@ -70,5 +70,15 @@ check('blank company -> person', wc_postnet_delivery_waybill_receiver_names('  '
 check('company -> company, full name contact', wc_postnet_delivery_waybill_receiver_names(' Acme (Pty) Ltd ', 'Jane Smith', 'Jane'), array('name' => 'Acme (Pty) Ltd', 'contact_person' => 'Jane Smith'));
 check('company, no shipping name -> billing first name contact', wc_postnet_delivery_waybill_receiver_names('Acme', '', 'Jane'), array('name' => 'Acme', 'contact_person' => 'Jane'));
 
+// special instructions from the customer's order note
+check('note on door delivery', wc_postnet_delivery_waybill_special_instructions('Gate code 4321', 'main_centre_economy'), 'Gate code 4321');
+check('note tidied to one line', wc_postnet_delivery_waybill_special_instructions("  Gate code 4321\r\n  ring   twice\t", 'regional_centre_express'), 'Gate code 4321 ring twice');
+check('note tags stripped', wc_postnet_delivery_waybill_special_instructions('Leave with <b>security</b>', 'main_centre_express'), 'Leave with security');
+check('note keeps accents', wc_postnet_delivery_waybill_special_instructions('Laat by die hek, Café ®', 'main_centre_economy'), 'Laat by die hek, Café ®');
+check('no note on store collection', wc_postnet_delivery_waybill_special_instructions('Gate code 4321', 'postnet_to_postnet'), '');
+check('blank note', wc_postnet_delivery_waybill_special_instructions("  \n ", 'main_centre_economy'), '');
+check('invalid UTF-8 note kept', wc_postnet_delivery_waybill_special_instructions("Gate \xff 12", 'main_centre_economy'), "Gate \xff 12");
+check('null note', wc_postnet_delivery_waybill_special_instructions(null, 'main_centre_economy'), '');
+
 echo $failures ? "\n$failures FAILED\n" : "\nALL PASSED\n";
 exit($failures ? 1 : 0);

@@ -202,3 +202,24 @@ function wc_postnet_delivery_waybill_receiver_names($company, $full_name, $first
   }
   return array('name' => $company, 'contact_person' => $full_name !== '' ? $full_name : $first_name);
 }
+
+/**
+ * Delivery instructions for a door delivery waybill, taken from the
+ * customer's order note ("special notes for delivery" at checkout) and
+ * printed on the label for the driver. Collect at PostNet waybills get none:
+ * a gate code or "leave with security" means nothing at a PostNet store.
+ * The API cuts the text to its own length limit, so it is not cut here.
+ *
+ * @param string $customer_note the order's customer note
+ * @param string $service_type  the API service_type for the waybill
+ * @return string one line of plain text, or '' when there is nothing to send
+ */
+function wc_postnet_delivery_waybill_special_instructions($customer_note, $service_type) {
+  if ($service_type === 'postnet_to_postnet') {
+    return '';
+  }
+  $note = strip_tags((string) $customer_note);
+  // null means invalid UTF-8: keep the text as it is rather than lose the note
+  $collapsed = preg_replace('/\s+/u', ' ', $note);
+  return trim($collapsed !== null ? $collapsed : $note);
+}

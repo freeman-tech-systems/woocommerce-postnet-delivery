@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) exit; // Exit if accessed directly
  * Plugin Name: Delivery Options For PostNet
  * Plugin URI: https://github.com/freeman-tech-systems/woocommerce-postnet-delivery
  * Description: Adds PostNet delivery options to WooCommerce checkout.
- * Version: 1.2.3
+ * Version: 1.2.4
  * Author: Freeman Tech Systems
  * Author URI: https://github.com/freeman-tech-systems
  * License: GPL2
@@ -657,7 +657,7 @@ function wc_postnet_delivery_enqueue_scripts($hook) {
   // Check if we are on the settings page of our plugin
   if ($hook == 'woocommerce_page_wc_postnet_delivery') {
     // Enqueue our script
-    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.3', true);
+    wp_enqueue_script('wc-postnet-delivery-options-js', plugin_dir_url(__FILE__) . 'js/wc-postnet-delivery-options.js', array('jquery'), '1.2.4', true);
     
     // Enqueue SweetAlert for nice alerts
     wp_enqueue_script('sweetalert2', 'https://cdn.jsdelivr.net/npm/sweetalert2@11', array(), '11.0', true);
@@ -2426,6 +2426,12 @@ function wc_postnet_delivery_create_waybill($order, $collection_address = null) 
     'tax_total' => (float) $order->get_total_tax(),
     'order_items' => []
   ];
+
+  // The customer's order note goes to the driver as the waybill's special instructions.
+  $special_instructions = wc_postnet_delivery_waybill_special_instructions($order->get_customer_note(), $service_type);
+  if ($special_instructions !== '') {
+    $data['special_instructions'] = $special_instructions;
+  }
   
   // Number of boxes is always sent (defaults to 1); affects the waybill only, never the rate.
   $number_of_boxes = get_post_meta($order->get_id(), '_number_of_boxes', true);
